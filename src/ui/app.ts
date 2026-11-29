@@ -58,6 +58,13 @@ export function mountApp(root: HTMLElement): void {
   const zoomBar = h("div", { class: "zoom-bar" }, zoomOut, zoomLabel, zoomIn);
   const sidebar = h("aside", { class: "sidebar" });
   const wrapMirror = h("div", { class: "wrap-mirror", "aria-hidden": "true" });
+  const resizer = h("div", {
+    class: "sidebar-resizer",
+    role: "separator",
+    "aria-orientation": "vertical",
+    "aria-label": "Resize sidebar",
+    title: "Drag to resize, double-click to reset",
+  });
   const sizeLabel = h("span", { class: "muted" });
   const toast = h("div", { class: "toast", role: "status" });
 
@@ -484,7 +491,7 @@ export function mountApp(root: HTMLElement): void {
 
   root.replaceChildren(
     header,
-    h("div", { class: "layout" }, sidebar, h("main", { class: "workspace" }, stage, zoomBar)),
+    h("div", { class: "layout" }, sidebar, h("main", { class: "workspace" }, stage, zoomBar), resizer),
     toast,
     wrapMirror,
   );
@@ -513,8 +520,68 @@ export function mountApp(root: HTMLElement): void {
     else if (e.key === "0") { e.preventDefault(); setZoom(0); }
   });
 
+  setupSidebarResize(resizer);
   buildSidebar();
   syncEditor();
   renderNow();
   void loadFont(fonts.get(state.fontId)).then(fontsChanged);
+}
+
+/* ------------------------------------------------------------------ */
+/* Resizable sidebar                                                   */
+/* ------------------------------------------------------------------ */
+
+const SIDEBAR_KEY = "code2img:sidebar-width";
+const SIDEBAR_DEFAULT = 300;
+const SIDEBAR_MIN = 240;
+const SIDEBAR_MAX = 560;
+
+/** Drag the sidebar's right edge to resize it (like a code editor); the width is remembered. */
+function setupSidebarResize(handle: HTMLElement): void {
+  const rootStyle = document.documentElement.style;
+  const apply = (width: number) => {
+    const clamped = Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, width)));
+    rootStyle.setProperty("--sidebar", `${clamped}px`);
+    return clamped;
+  };
+  let saved = NaN;
+  try {
+    saved = Number(localStorage.getItem(SIDEBAR_KEY));
+  } catch {
+    /* storage unavailable */
+  }
+  let width = apply(saved > 0 ? saved : SIDEBAR_DEFAULT);
+  const persist = () => {
+    try {
+      localStorage.setItem(SIDEBAR_KEY, String(width));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  handle.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const startX = e.clientX;
+    const startWidth = width;
+    document.body.classList.add("resizing");
+    const move = (ev: PointerEvent) => {
+      width = apply(startWidth + ev.clientX - startX);
+    };
+    const end = () => {
+      document.body.classList.remove("resizing");
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      persist();
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  });
+  handle.addEventListener("dblclick", () => {
+    width = apply(SIDEBAR_DEFAULT);
+    persist();
+  });
 }

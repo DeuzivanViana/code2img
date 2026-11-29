@@ -70,20 +70,35 @@ button { cursor: pointer; }
 .button.primary:hover { background: #ffffff; }
 
 /* ---------- Layout ---------- */
-.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--sidebar) 1fr; }
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); position: relative; }
+
+/* Drag handle on the sidebar's right edge (double-click resets the width). */
+.sidebar-resizer {
+  position: absolute; top: 0; bottom: 0; left: var(--sidebar); z-index: 5;
+  width: 8px; transform: translateX(-4px); cursor: col-resize; touch-action: none;
+}
+.sidebar-resizer::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px;
+  background: transparent; transition: background .15s;
+}
+.sidebar-resizer:hover::after, .resizing .sidebar-resizer::after { background: #71717a; }
+.resizing, .resizing * { cursor: col-resize !important; user-select: none !important; }
 
 .sidebar {
-  overflow-y: auto;
-  padding: 8px 18px 24px;
+  overflow-y: auto; overflow-x: hidden;
+  /* Reserve the scrollbar's space so it never covers the controls. */
+  scrollbar-gutter: stable;
+  min-width: 0;
+  padding: 8px 10px 24px 18px;
   border-right: 1px solid var(--border);
   background: var(--surface);
 }
-.panel-section { padding: 16px 0; border-bottom: 1px solid var(--border); display: grid; gap: 12px; }
+.panel-section { padding: 16px 0; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .section-title {
   margin: 0; font-size: 11px; font-weight: 600;
   text-transform: uppercase; letter-spacing: .08em; color: var(--text-3);
 }
-.field { display: grid; gap: 7px; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; min-width: 0; }
 .field-label { color: var(--text-2); font-size: 12px; }
 
 .workspace { min-width: 0; min-height: 0; position: relative; display: grid; }
@@ -111,8 +126,8 @@ button { cursor: pointer; }
   white-space: break-spaces; overflow-wrap: anywhere; word-break: normal;
   tab-size: 4; font-variant-ligatures: none; font-kerning: none; letter-spacing: 0;
 }
-.width-row { display: flex; gap: 8px; align-items: center; }
-.width-row .segmented { flex: 1; min-width: 0; }
+.width-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.width-row .segmented { flex: 1 1 180px; min-width: 0; }
 .text-input.width-input { width: 76px; flex: none; text-align: right; }
 .code-overlay::placeholder { color: var(--placeholder); }
 .code-overlay::selection { background: var(--selection); color: transparent; }
@@ -146,7 +161,8 @@ button { cursor: pointer; }
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
 }
 .segment {
-  flex: 1; min-height: 28px; padding: 4px 8px;
+  flex: 1 1 0; min-width: 0; min-height: 28px; padding: 4px 6px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   border: 1px solid transparent; border-radius: 6px; background: transparent;
   color: var(--text-2); transition: background .15s, color .15s, border-color .15s;
 }
@@ -154,8 +170,10 @@ button { cursor: pointer; }
 .segment[aria-checked="true"] { background: var(--surface-3); border-color: var(--border-strong); color: var(--text); }
 
 .segmented.grid-2, .segmented.grid-3 { display: grid; padding: 0; background: none; border: 0; gap: 8px; }
-.segmented.grid-2 { grid-template-columns: 1fr 1fr; }
-.segmented.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.segmented.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.segmented.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* A wider sidebar shows more theme columns. */
+.segmented.theme-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
 .grid-2 .segment, .grid-3 .segment {
   padding: 6px; border-color: var(--border); background: var(--surface-2); text-align: left;
 }
@@ -231,6 +249,7 @@ button { cursor: pointer; }
 @media (max-width: 860px) {
   .layout { grid-template-columns: 1fr; overflow-y: auto; }
   .sidebar { border-right: 0; border-bottom: 1px solid var(--border); overflow: visible; }
+  .sidebar-resizer { display: none; }
   .workspace { height: 520px; }
   .muted { display: none; }
   .topbar { padding: 0 12px; }
@@ -241,5 +260,4 @@ button { cursor: pointer; }
 ::-webkit-scrollbar-thumb { background: #2a2a30; border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
 
-.theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 .grid-2 .segment, .grid-3 .segment { min-width: 0; }
