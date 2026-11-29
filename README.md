@@ -3,7 +3,7 @@
 Turn source code into polished images. Paste code, pick a language, theme, frame
 and background, then export a PNG or copy it to the clipboard.
 
-**Live:** https://deuzivanviana.github.io/Code2img/
+**Live:** https://deuzivanviana.github.io/code2img/
 
 - Edit and paste code directly on the image, with live highlighting
 - Languages: C, C++, Python, JavaScript, Lua
