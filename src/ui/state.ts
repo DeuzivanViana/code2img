@@ -18,6 +18,8 @@ export interface AppState {
   titleEdited: boolean;
   fontSize: number;
   padding: number;
+  /** Fixed window width in px (long lines wrap), or 0 to fit the code. */
+  windowWidth: number;
   lineNumbers: boolean;
   dropShadow: boolean;
   exportScale: number;
@@ -43,6 +45,7 @@ export function createDefaultState(): AppState {
     titleEdited: false,
     fontSize: 14,
     padding: 56,
+    windowWidth: 0,
     lineNumbers: true,
     dropShadow: true,
     exportScale: 2,
@@ -89,6 +92,8 @@ function readQuery(): Partial<AppState> {
   const frame = params.get("frame");
   const background = params.get("background");
   const font = params.get("font");
+  const width = Number(params.get("width"));
+  if (Number.isFinite(width) && width >= 0) patch.windowWidth = Math.round(width);
   if (font) patch.fontId = font;
   if (language && languages.has(language)) patch.languageId = language;
   if (theme) patch.themeId = theme;

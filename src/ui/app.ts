@@ -11,6 +11,7 @@ import {
   TAB_WIDTH,
   type RenderLayout,
   type RenderOptions,
+  type WrapMeasurer,
 } from "../render/renderer";
 import { themes } from "../themes";
 import { field, range, segmented, select, toggle } from "./controls";
@@ -56,6 +57,7 @@ export function mountApp(root: HTMLElement): void {
   const zoomIn = h("button", { type: "button", class: "zoom-button", title: "Zoom in" }, "+");
   const zoomBar = h("div", { class: "zoom-bar" }, zoomOut, zoomLabel, zoomIn);
   const sidebar = h("aside", { class: "sidebar" });
+  const wrapMirror = h("div", { class: "wrap-mirror", "aria-hidden": "true" });
   const sizeLabel = h("span", { class: "muted" });
   const toast = h("div", { class: "toast", role: "status" });
 
@@ -65,6 +67,43 @@ export function mountApp(root: HTMLElement): void {
 
   const currentBackground = (): BackgroundDefinition =>
     state.backgroundId === "custom" ? customColorBackground(state.customColor) : backgrounds.get(state.backgroundId);
+
+  const codeFontCss = (lineHeight: number) =>
+    `${state.fontSize}px/${lineHeight}px ${fontStack(fonts.get(state.fontId))}`;
+
+  /**
+   * Lets the browser wrap each long line in an off-screen element styled like
+   * the editing textarea, and reads back where the rows start. The canvas then
+   * breaks lines at exactly the same places the caret moves to.
+   */
+  let wrapCache = { key: "", value: [] as number[][] };
+  const measureWraps: WrapMeasurer = (lines, textWidth, charWidth) => {
+    const font = codeFontCss(Math.round(state.fontSize * LINE_HEIGHT));
+    const key = `${font}|${textWidth}|${lines.join("\n")}`;
+    if (key === wrapCache.key) return wrapCache.value;
+    wrapMirror.style.font = font;
+    wrapMirror.style.width = `${textWidth}px`;
+    const range = document.createRange();
+    const value = lines.map((line) => {
+      if (line.length * charWidth <= textWidth) return [];
+      const text = document.createTextNode(line);
+      wrapMirror.replaceChildren(text);
+      const breaks: number[] = [];
+      let top = -Infinity;
+      for (let i = 0; i < line.length; i++) {
+        range.setStart(text, i);
+        range.setEnd(text, i + 1);
+        const rect = range.getClientRects()[0];
+        if (!rect) continue;
+        if (i > 0 && rect.top > top + 1) breaks.push(i);
+        top = Math.max(top, rect.top);
+      }
+      return breaks;
+    });
+    wrapMirror.replaceChildren();
+    wrapCache = { key, value };
+    return value;
+  };
 
   const renderOptions = (scale: number): RenderOptions => {
     const frame = frames.get(state.frameId);
@@ -83,6 +122,8 @@ export function mountApp(root: HTMLElement): void {
       scale,
       codeFont: fontStack(fonts.get(state.fontId)),
       uiFont: UI_FONT,
+      windowWidth: state.windowWidth,
+      measureWraps,
     };
   };
 
@@ -93,7 +134,9 @@ export function mountApp(root: HTMLElement): void {
     s.top = `${layout.text.y}px`;
     s.width = `${layout.text.width}px`;
     s.height = `${layout.text.height}px`;
-    s.font = `${state.fontSize}px/${layout.lineHeight}px ${fontStack(fonts.get(state.fontId))}`;
+    s.font = codeFontCss(layout.lineHeight);
+    editor.classList.toggle("wrapping", layout.wrapped);
+    editor.wrap = layout.wrapped ? "soft" : "off";
     s.caretColor = theme.editor.foreground;
     s.setProperty("--placeholder", theme.editor.lineNumber);
     s.setProperty("--selection", theme.appearance === "dark" ? "#ffffff2e" : "#0000001f");
@@ -155,9 +198,15 @@ export function mountApp(root: HTMLElement): void {
     scheduleRender();
   };
 
+  /** A web font finished loading: glyph widths changed, so wraps must be re-measured. */
+  const fontsChanged = () => {
+    wrapCache = { key: "", value: [] };
+    scheduleRender();
+  };
+
   const useFont = (fontId: string) => {
     update({ fontId });
-    void loadFont(fonts.get(fontId)).then(scheduleRender);
+    void loadFont(fonts.get(fontId)).then(fontsChanged);
   };
 
   /* ---------------------------------------------------------------- */
@@ -203,6 +252,44 @@ export function mountApp(root: HTMLElement): void {
   /* ---------------------------------------------------------------- */
   /* Sidebar                                                           */
   /* ---------------------------------------------------------------- */
+
+  /** Auto (fit the code) or a fixed width in px, where long lines wrap. */
+  function widthControl(): HTMLElement {
+    const presets = [0, 480, 640, 800];
+    const input = h("input", {
+      type: "number",
+      class: "text-input width-input",
+      min: 240,
+      max: 2400,
+      step: 10,
+      placeholder: "px",
+      title: "Custom width in px",
+      value: state.windowWidth > 0 ? String(state.windowWidth) : "",
+    });
+    const presetButtons = segmented(
+      presets.map((w) => ({ value: String(w), label: w === 0 ? "Auto" : String(w) })),
+      presets.includes(state.windowWidth) ? String(state.windowWidth) : "",
+      (v) => {
+        const windowWidth = Number(v);
+        input.value = windowWidth > 0 ? v : "";
+        update({ windowWidth });
+      },
+    );
+    input.addEventListener("input", () => {
+      const v = Math.round(Number(input.value));
+      if (!input.value || !Number.isFinite(v) || v < 240) return;
+      const windowWidth = Math.min(2400, v);
+      presetButtons.querySelectorAll(".segment").forEach((b, i) => {
+        b.setAttribute("aria-checked", String(presets[i] === windowWidth));
+      });
+      update({ windowWidth });
+    });
+    input.addEventListener("change", () => {
+      if (!input.value) update({ windowWidth: 0 }, true);
+      else if (Number(input.value) < 240) update({ windowWidth: 240 }, true);
+    });
+    return h("div", { class: "width-row" }, presetButtons, input);
+  }
 
   function buildSidebar() {
     const theme = themes.get(state.themeId);
@@ -312,6 +399,7 @@ export function mountApp(root: HTMLElement): void {
             (v) => update({ padding: Number(v) }),
           ),
         ),
+        field("Window width", widthControl()),
         toggle("Line numbers", state.lineNumbers, (v) => update({ lineNumbers: v })),
         toggle("Drop shadow", state.dropShadow, (v) => update({ dropShadow: v })),
       ),
@@ -394,7 +482,12 @@ export function mountApp(root: HTMLElement): void {
     h("div", { class: "actions" }, sizeLabel, scaleSelect, copyButton, downloadButton),
   );
 
-  root.replaceChildren(header, h("div", { class: "layout" }, sidebar, h("main", { class: "workspace" }, stage, zoomBar)), toast);
+  root.replaceChildren(
+    header,
+    h("div", { class: "layout" }, sidebar, h("main", { class: "workspace" }, stage, zoomBar)),
+    toast,
+    wrapMirror,
+  );
 
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -423,5 +516,5 @@ export function mountApp(root: HTMLElement): void {
   buildSidebar();
   syncEditor();
   renderNow();
-  void loadFont(fonts.get(state.fontId)).then(scheduleRender);
+  void loadFont(fonts.get(state.fontId)).then(fontsChanged);
 }

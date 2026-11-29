@@ -104,6 +104,16 @@ button { cursor: pointer; }
   background: transparent; color: transparent; overflow: hidden;
   white-space: pre; tab-size: 4; font-variant-ligatures: none; font-kerning: none; letter-spacing: 0;
 }
+.code-overlay.wrapping { white-space: break-spaces; overflow-wrap: anywhere; word-break: normal; }
+/* Off-screen copy of the overlay's text used to find where wrapped lines break. */
+.wrap-mirror {
+  position: absolute; left: -100000px; top: 0; visibility: hidden; pointer-events: none;
+  white-space: break-spaces; overflow-wrap: anywhere; word-break: normal;
+  tab-size: 4; font-variant-ligatures: none; font-kerning: none; letter-spacing: 0;
+}
+.width-row { display: flex; gap: 8px; align-items: center; }
+.width-row .segmented { flex: 1; min-width: 0; }
+.text-input.width-input { width: 76px; flex: none; text-align: right; }
 .code-overlay::placeholder { color: var(--placeholder); }
 .code-overlay::selection { background: var(--selection); color: transparent; }
 .hint { margin: 0; color: var(--text-3); font-size: 12px; }
