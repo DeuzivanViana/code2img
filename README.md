@@ -6,7 +6,8 @@ and background, then export a PNG or copy it to the clipboard.
 **Live:** https://deuzivanviana.github.io/code2img/
 
 - Edit and paste code directly on the image, with live highlighting
-- Languages: C, C++, Python, JavaScript, Lua
+- 23 languages: Python, JavaScript, TypeScript, Java, C, C++, C#, Go, Rust, PHP, Ruby,
+  Kotlin, Swift, Dart, Scala, R, Lua, SQL, Bash, HTML, CSS, JSON, YAML
 - Frames: Windows, Linux, Code only (rounded panel, no window chrome)
 - 26 themes, including [Nanquim](https://github.com/DeuzivanViana/Nanquim-Theme)
 - 15 fonts (Google Fonts loaded on demand)
